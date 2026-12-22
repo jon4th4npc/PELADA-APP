@@ -436,29 +436,46 @@
   function groupMatchesForDisplay() {
     const groupMatches = S.matches.filter(m => m.stage === "group");
 
-    // A rodada de 21/12/2026 já havia sido criada antes da nova ordem fixa.
-    // Reorganiza somente essa rodada na tela, preservando IDs, placares,
-    // gols e assistências já vinculados a cada partida.
+    // A rodada de 21/12/2026 já existia antes da nova sequência.
+    // Aqui a ordem é definida pelos NOMES dos times, e não pelo sort_order
+    // salvo no banco, para garantir exatamente os confrontos combinados.
     if (S.tournament?.event_date !== "2026-12-21" || S.teams.length !== 5) {
       return groupMatches;
     }
 
-    const orderedTeams = S.teams.slice().sort((a,b) => (a.sort_order || 0) - (b.sort_order || 0));
-    const teamIndex = new Map(orderedTeams.map((t,i) => [t.id,i]));
+    const desiredPairs = [
+      ["timeignacio","timeedsonluna"],
+      ["timegabriel","timeedboy"],
+      ["timerafael","timeedsonluna"],
+      ["timeignacio","timegabriel"],
+      ["timerafael","timeedboy"],
+      ["timeedsonluna","timegabriel"],
+      ["timeedboy","timeignacio"],
+      ["timerafael","timegabriel"],
+      ["timeedsonluna","timeedboy"],
+      ["timerafael","timeignacio"]
+    ];
+
+    const teamKeyById = new Map(
+      S.teams.map(t => [t.id, normalizeTeamName(teamDisplayName(t.name))])
+    );
 
     return groupMatches
       .map(m => {
-        const homeIndex = teamIndex.get(m.home_team_id);
-        const awayIndex = teamIndex.get(m.away_team_id);
+        const homeKey = teamKeyById.get(m.home_team_id) || "";
+        const awayKey = teamKeyById.get(m.away_team_id) || "";
 
-        const desiredIndex = FIXTURES_5.findIndex(([a,b]) =>
-          (a === homeIndex && b === awayIndex) || (a === awayIndex && b === homeIndex)
+        const desiredIndex = desiredPairs.findIndex(([left,right]) =>
+          (left === homeKey && right === awayKey) ||
+          (left === awayKey && right === homeKey)
         );
 
-        if (desiredIndex < 0) return { ...m, _displayRound:m.round_order, _displaySwap:false };
+        if (desiredIndex < 0) {
+          return { ...m, _displayRound:m.round_order, _displaySwap:false };
+        }
 
-        const [desiredHome,desiredAway] = FIXTURES_5[desiredIndex];
-        const displaySwap = homeIndex === desiredAway && awayIndex === desiredHome;
+        const [desiredLeft,desiredRight] = desiredPairs[desiredIndex];
+        const displaySwap = homeKey === desiredRight && awayKey === desiredLeft;
 
         return {
           ...m,
