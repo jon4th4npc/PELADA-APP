@@ -433,6 +433,42 @@
     renderTournament();
   }
 
+  function groupMatchesForDisplay() {
+    const groupMatches = S.matches.filter(m => m.stage === "group");
+
+    // A rodada de 21/12/2026 já havia sido criada antes da nova ordem fixa.
+    // Reorganiza somente essa rodada na tela, preservando IDs, placares,
+    // gols e assistências já vinculados a cada partida.
+    if (S.tournament?.event_date !== "2026-12-21" || S.teams.length !== 5) {
+      return groupMatches;
+    }
+
+    const orderedTeams = S.teams.slice().sort((a,b) => (a.sort_order || 0) - (b.sort_order || 0));
+    const teamIndex = new Map(orderedTeams.map((t,i) => [t.id,i]));
+
+    return groupMatches
+      .map(m => {
+        const homeIndex = teamIndex.get(m.home_team_id);
+        const awayIndex = teamIndex.get(m.away_team_id);
+
+        const desiredIndex = FIXTURES_5.findIndex(([a,b]) =>
+          (a === homeIndex && b === awayIndex) || (a === awayIndex && b === homeIndex)
+        );
+
+        if (desiredIndex < 0) return { ...m, _displayRound:m.round_order, _displaySwap:false };
+
+        const [desiredHome,desiredAway] = FIXTURES_5[desiredIndex];
+        const displaySwap = homeIndex === desiredAway && awayIndex === desiredHome;
+
+        return {
+          ...m,
+          _displayRound:desiredIndex + 1,
+          _displaySwap:displaySwap
+        };
+      })
+      .sort((a,b) => (a._displayRound || a.round_order) - (b._displayRound || b.round_order));
+  }
+
   const teamById = id => S.teams.find(t => t.id === id);
   const playersByTeam = id => S.players.filter(p => p.team_id === id);
   const rosterPlayersByTeam = id => playersByTeam(id).filter(p => Number(p.sort_order || 1) < 9000);
@@ -785,7 +821,7 @@
 
     const teamCount = S.teams.length;
     const four = teamCount === 4;
-    const groupMatches = S.matches.filter(m => m.stage === "group");
+    const groupMatches = groupMatchesForDisplay();
     const total = groupMatches.length || groupMatchTotal(teamCount);
     const done = groupMatches.filter(m => m.home_score !== null && m.away_score !== null).length;
 
@@ -799,14 +835,20 @@
     $("matchProgress").textContent = `${done}/${total}`;
 
     $("matchesList").innerHTML = groupMatches.map(m => {
-      const h = teamById(m.home_team_id), a = teamById(m.away_team_id);
+      const swap = !!m._displaySwap;
+      const h = teamById(swap ? m.away_team_id : m.home_team_id);
+      const a = teamById(swap ? m.home_team_id : m.away_team_id);
+      const leftScoreSide = swap ? "away" : "home";
+      const rightScoreSide = swap ? "home" : "away";
+      const displayRound = m._displayRound || m.round_order;
+
       return `<div class="match ${m.home_score !== null && m.away_score !== null ? "completed" : ""}">
-        <div class="match-head"><span>PARTIDA ${m.round_order}</span><span>8MIN30S</span></div>
+        <div class="match-head"><span>PARTIDA ${displayRound}</span><span>8MIN30S</span></div>
         <div class="match-row">
           ${teamSide(h,"left")}
-          ${scoreControl(m,"home")}
+          ${scoreControl(m,leftScoreSide)}
           <div class="x">×</div>
-          ${scoreControl(m,"away")}
+          ${scoreControl(m,rightScoreSide)}
           ${teamSide(a,"right")}
         </div>
         ${isAdmin() ? `<div class="goal-actions"><button class="goal-btn" data-match="${m.id}" data-team="${h?.id}">⚽ + GOL ${esc(teamDisplayName(h?.name || ""))}</button><button class="goal-btn" data-match="${m.id}" data-team="${a?.id}">⚽ + GOL ${esc(teamDisplayName(a?.name || ""))}</button></div><div class="match-actions"><button class="stats-btn secondary" data-match="${m.id}">✏️ Corrigir gols/assistências</button></div>` : ""}
