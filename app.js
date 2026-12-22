@@ -15,7 +15,7 @@
     SAMUEL: "samuel@pelada.local"
   };
 
-  const FIXTURES_5 = [[0,1],[2,3],[0,4],[1,2],[3,4],[0,2],[1,3],[2,4],[0,3],[1,4]];
+  const FIXTURES_5 = [[1,3],[2,4],[0,3],[1,2],[0,4],[3,2],[4,1],[0,2],[3,4],[0,1]];
   const FIXTURES_4 = [[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]];
 
   const fixturesForTeamCount = count => count === 4 ? FIXTURES_4 : FIXTURES_5;
